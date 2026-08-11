@@ -75,6 +75,7 @@
   let feedbackOpen = false;
   let clientIdAdvanced = false;
   let clientIdReveal = false;
+  let habitsExpanded = false; // Settings → Habits details; collapsed by default
   let deferredInstall = null; // beforeinstallprompt event
   let installHintOpen = false; // iOS / fallback instructions toggle
   let noteDraft = null; // { iso, text } survives re-renders / Drive merge while typing
@@ -1667,6 +1668,9 @@
         '</div>'
       : '';
 
+    const activeCount = Store.activeHabits().length;
+    const archivedCount = Store.archivedHabits().length;
+    const habitsMeta = activeCount + ' active' + (archivedCount ? ' · ' + archivedCount + ' archived' : '');
     const habitRows = Store.activeHabits().map(h =>
       '<div class="set-row habit-row" data-habit-id="' + h.id + '">' +
       '<button type="button" class="drag-handle" data-drag aria-label="Drag to reorder">' +
@@ -1711,8 +1715,19 @@
         advancedBody +
       '</div>' +
       '</div>' +
-      '<div class="card"><h2>Habits</h2><div id="habitlist">' + habitRows + '</div>' + (archivedRows ? '<h2 style="margin-top:14px">Archived</h2>' + archivedRows : '') +
-        '<div class="mini">Archive hides a habit from Habits and Analytics. History stays until you delete forever under Archived.</div></div>' +
+      '<div class="card">' +
+        '<details class="set-details" id="habits-details"' + (habitsExpanded ? ' open' : '') + '>' +
+          '<summary>' +
+            '<span class="set-details-title">Habits</span>' +
+            '<span class="set-details-meta">' + esc(habitsMeta) + '</span>' +
+          '</summary>' +
+          '<div class="set-details-body">' +
+            '<div id="habitlist">' + habitRows + '</div>' +
+            (archivedRows ? '<h2 class="set-subhead">Archived</h2>' + archivedRows : '') +
+            '<div class="mini">Archive hides a habit from Habits and Analytics. History stays until you delete forever under Archived.</div>' +
+          '</div>' +
+        '</details>' +
+      '</div>' +
       '<div class="card"><h2>Data</h2><div class="btnrow">' +
         '<button class="btn" id="exportjson">Export JSON</button>' +
         '<button class="btn ghost" id="exportcsv">Export CSV log</button>' +
@@ -1742,6 +1757,10 @@
     const sn = $('#syncnow');
     if (sn) sn.addEventListener('click', () => Sync.fullSync(true));
     $('#clientidadv').addEventListener('click', () => { clientIdAdvanced = !clientIdAdvanced; render(); });
+    const habitsDetails = $('#habits-details');
+    if (habitsDetails) {
+      habitsDetails.addEventListener('toggle', () => { habitsExpanded = habitsDetails.open; });
+    }
     const cid = $('#clientid');
     if (cid) cid.addEventListener('change', ev => {
       const v = ev.target.value.trim();
