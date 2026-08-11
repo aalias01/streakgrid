@@ -4,6 +4,8 @@
  * Merge model (conflict-free by construction):
  *  - habits merge by id, newest updatedAt wins; deletes are tombstones
  *    (deleted:true) so they propagate instead of resurrecting.
+ *  - after id-merge, same-name active habits with no cell history are tombstoned
+ *    so a stale device cannot reintroduce duplicate empty ghosts.
  *  - cells / skips / notes are per-key maps with a ts stamp → last write wins
  *    per key. Two devices ticking different days never conflict.
  *  - settings: newest settingsUpdatedAt wins.
@@ -13,7 +15,9 @@
  * Interactive connect redirects to /api/auth/start when needed.
  *
  * First connect (sync was off): if Drive already has habits, adopt remote only —
- * do not merge unsigned local data into an existing file. Reconnect / later syncs merge.
+ * do not merge unsigned local data into an existing file.
+ * Reconnect (sync already on): adopt remote when local has no cell history, so a
+ * browser with stale habits does not union into Drive; otherwise merge as usual.
  */
 const Sync = (() => {
   const ENABLED_KEY = 'dc_sync_enabled';
@@ -80,12 +84,45 @@ const Sync = (() => {
     }
     return out;
   }
+  /** Tombstone empty same-name duplicates (stale reconnect ghosts). Keeps any id that has cells. */
+  function collapseGhostDuplicates(habits, cells) {
+    const list = (habits || []).map(h => h && typeof h === 'object' ? Object.assign({}, h) : h);
+    const referenced = new Set();
+    for (const k in (cells || {})) {
+      const i = k.indexOf('|');
+      if (i !== -1) referenced.add(k.slice(i + 1));
+    }
+    const byName = new Map();
+    for (const h of list) {
+      if (!h || !h.id || h.deleted) continue;
+      const key = String(h.name || '').trim().toLowerCase();
+      if (!byName.has(key)) byName.set(key, []);
+      byName.get(key).push(h);
+    }
+    const t = Date.now();
+    for (const group of byName.values()) {
+      if (group.length < 2) continue;
+      group.sort((a, b) => {
+        const ar = referenced.has(a.id) ? 1 : 0;
+        const br = referenced.has(b.id) ? 1 : 0;
+        if (br !== ar) return br - ar;
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
+      for (let i = 1; i < group.length; i++) {
+        if (referenced.has(group[i].id)) continue;
+        group[i].deleted = true;
+        group[i].updatedAt = t;
+      }
+    }
+    return list;
+  }
   function mergeDocs(local, remote) {
+    const cells = mergeKeyed(local.cells, remote.cells);
     const merged = {
       version: 2,
       updatedAt: Date.now(),
-      habits: mergeById(local.habits, remote.habits),
-      cells: mergeKeyed(local.cells, remote.cells),
+      habits: collapseGhostDuplicates(mergeById(local.habits, remote.habits), cells),
+      cells,
       skips: mergeKeyed(local.skips, remote.skips),
       notes: mergeKeyed(local.notes, remote.notes),
       settings: (local.settingsUpdatedAt || 0) >= (remote.settingsUpdatedAt || 0) ? local.settings : remote.settings,
@@ -106,15 +143,19 @@ const Sync = (() => {
   function remoteHasData(doc) {
     return ((doc && doc.habits) || []).some(h => h && h.id && !h.deleted);
   }
+  function localHasCellHistory(doc) {
+    return Object.keys((doc && doc.cells) || {}).length > 0;
+  }
 
   // ---------- sync cycles ----------
-  /** opts.adoptRemote: first-connect only — replace local with Drive when remote has habits. */
+  /** opts.adoptRemote: replace local with Drive when remote has habits (first-connect / idle reconnect). */
   async function fullSync(interactive, opts) {
     if (running) { queued = true; return; }
     running = true;
     setStatus('syncing');
     const wantInteractive = !!interactive;
     const adoptRemote = !!(opts && opts.adoptRemote);
+    const preferRemoteIfLocalIdle = !!(opts && opts.preferRemoteIfLocalIdle);
     try {
       if (!fileId) {
         const r = await GDrive.ensureFile(deps.getDoc(), wantInteractive);
@@ -122,13 +163,18 @@ const Sync = (() => {
         if (r.created) { done('ok'); return; }
       }
       const remote = await GDrive.readFile(fileId, wantInteractive).catch(() => ({ version: 2, habits: [], cells: {}, skips: {}, notes: {} }));
-      if (adoptRemote && remoteHasData(remote)) {
+      const local = deps.getDoc();
+      const takeRemote = remoteHasData(remote) && (
+        adoptRemote ||
+        (preferRemoteIfLocalIdle && !localHasCellHistory(local))
+      );
+      if (takeRemote) {
         deps.applyDoc(remote, { adoptRemote: true });
         dirtyPending = false;
         done('ok');
         return;
       }
-      const { doc, differsFromLocal, differsFromRemote } = mergeDocs(deps.getDoc(), remote);
+      const { doc, differsFromLocal, differsFromRemote } = mergeDocs(local, remote);
       if (differsFromLocal) deps.applyDoc(doc);
       if (differsFromRemote) await GDrive.writeFile(fileId, doc, wantInteractive);
       dirtyPending = false;
@@ -232,7 +278,11 @@ const Sync = (() => {
     localStorage.setItem(ENABLED_KEY, '1');
     localStorage.setItem(EMAIL_KEY, email);
     dirtyPending = false;
-    await fullSync(true, wasEnabled ? undefined : { adoptRemote: true });
+    /* First connect: always adopt Drive. Reconnect: adopt only if this device
+     * has no cell history (avoids merging stale empty habit lists into Drive). */
+    await fullSync(true, wasEnabled
+      ? { preferRemoteIfLocalIdle: true }
+      : { adoptRemote: true });
     return email;
   }
 
@@ -309,7 +359,7 @@ const Sync = (() => {
 
   return {
     init, connect, finishConnect, disconnect, resume, schedulePush, fullSync,
-    overwriteRemoteBlank, state, mergeDocs, mergeById, mergeKeyed
+    overwriteRemoteBlank, state, mergeDocs, mergeById, mergeKeyed, collapseGhostDuplicates
   };
 })();
 

@@ -654,7 +654,7 @@
       tab: 'habits',
       target: '#tour-habits',
       title: 'Demo habits',
-      body: 'This is sample history (~6 months). Tap a check to log. Tap a habit\'s name or icon to edit it. Nothing here is your real streak yet.'
+      body: 'This is sample history (~6 months). Tap a check to log. Tap the habit name to edit. Drag the handle to reorder; trash archives. Nothing here is your real streak yet.'
     },
     {
       tab: 'settings',
@@ -1097,13 +1097,19 @@
       const perWeekNote = Logic.isPerWeek(h)
         ? ' · ' + Logic.weekDoneCount(h, state.cells, Logic.weekStartOf(iso), iso) + '/' + Logic.weekTarget(h) + ' this wk' : '';
       const chip = streakHeatChipHTML(h, streak, h.id);
-      return '<div class="hcard compact">' +
+      return '<div class="hcard compact" data-habit-id="' + h.id + '">' +
         '<div class="top">' +
+          '<button type="button" class="drag-handle" data-drag aria-label="Drag to reorder ' + esc(h.name) + '">' +
+            '<span class="grip" aria-hidden="true"></span></button>' +
           '<button type="button" class="habitmain" data-edit-habit="' + h.id + '" aria-label="Edit ' + esc(h.name) + '">' +
             '<span class="emoji" style="background:' + hexToRgba(h.color, .16) + '">' + esc(h.emoji) + '</span>' +
             '<span class="nm"><div class="name">' + esc(h.name) + ' ' + chip + '</div>' +
               '<div class="meta">' + esc(scheduleLabel(h)) + perWeekNote + ' · ' + streak + Logic.streakUnit(h) + '</div></span>' +
           '</button>' +
+          '<button type="button" class="iconbtn trash" data-archive-habit="' + h.id + '" aria-label="Archive ' + esc(h.name) + '">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>' +
+            '</svg></button>' +
           '<button class="check' + (done ? ' done' : '') + (!req && !done ? ' optional' : '') + '" data-toggle="' + h.id + '"' +
             ' aria-label="' + esc(h.name) + (done ? ': done, tap to undo' : ': mark done') + '" aria-pressed="' + done + '"' +
             ' data-color="' + esc(ink) + '"' +
@@ -1148,11 +1154,20 @@
         setTimeout(render, 160);
       });
     }));
+    document.querySelectorAll('[data-archive-habit]').forEach(b => b.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const id = b.dataset.archiveHabit;
+      const h = Store.getHabit(id);
+      const label = h ? h.name : 'this habit';
+      if (!confirm('Archive "' + label + '"? It will hide from Habits and Analytics. Restore anytime under Settings → Archived.')) return;
+      gateSampleMod(() => { Store.updateHabit(id, { archived: true }); render(); });
+    }));
     document.querySelectorAll('[data-edit-habit]').forEach(b => b.addEventListener('click', ev => {
-      if (ev.target.closest('[data-toggle]')) return;
+      if (ev.target.closest('[data-toggle], [data-archive-habit], [data-drag]')) return;
       ev.preventDefault();
       openEditor(b.dataset.editHabit);
     }));
+    wireHabitReorder('#tour-habits', '.hcard');
     const restChip = $('#restchip');
     const toggleRest = () => { gateSampleMod(() => { Store.toggleSkip(iso); render(); }); };
     restChip.addEventListener('click', toggleRest);
@@ -1760,7 +1775,7 @@
     document.querySelectorAll('[data-accent-opt]').forEach(b => b.addEventListener('click', () => {
       Store.setSetting('accent', b.dataset.accentOpt); render();
     }));
-    wireHabitReorder();
+    wireHabitReorder('#habitlist', '.habit-row');
     document.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openEditor(b.dataset.edit)));
     document.querySelectorAll('[data-archive]').forEach(b => b.addEventListener('click', () => {
       gateSampleMod(() => { Store.updateHabit(b.dataset.archive, { archived: true }); render(); });
@@ -1964,21 +1979,21 @@
     });
   }
 
-  /** Pointer drag reorder for Settings → Habits (mouse + touch). */
-  function wireHabitReorder() {
-    const list = $('#habitlist');
-    if (!list || !list.querySelector('.habit-row')) return;
+  /** Pointer drag reorder (Today tiles + Settings → Habits). */
+  function wireHabitReorder(listSel, rowSel) {
+    const list = document.querySelector(listSel);
+    if (!list || !list.querySelector(rowSel)) return;
 
     let dragRow = null;
     let moved = false;
 
     function commitOrder() {
-      const ids = Array.from(list.querySelectorAll('.habit-row')).map(r => r.dataset.habitId);
+      const ids = Array.from(list.querySelectorAll(rowSel)).map(r => r.dataset.habitId).filter(Boolean);
       Store.reorderHabits(ids);
     }
 
     function placeAt(clientY) {
-      const others = Array.from(list.querySelectorAll('.habit-row')).filter(r => r !== dragRow);
+      const others = Array.from(list.querySelectorAll(rowSel)).filter(r => r !== dragRow);
       let insertBefore = null;
       for (let i = 0; i < others.length; i++) {
         const rect = others[i].getBoundingClientRect();
@@ -2012,7 +2027,7 @@
     list.querySelectorAll('[data-drag]').forEach(handle => {
       handle.addEventListener('pointerdown', ev => {
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-        dragRow = handle.closest('.habit-row');
+        dragRow = handle.closest(rowSel);
         if (!dragRow) return;
         moved = false;
         dragRow.classList.add('dragging');
@@ -2022,7 +2037,7 @@
         window.addEventListener('pointerup', onUp);
         window.addEventListener('pointercancel', onUp);
       });
-      handle.addEventListener('click', ev => { ev.preventDefault(); });
+      handle.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); });
     });
   }
 

@@ -353,14 +353,30 @@ nav.tabs button.tab-nudge {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: 10px 12px; margin-bottom: 8px;
 }
-.hcard.compact { cursor: default; }
-.hcard .top { display: flex; align-items: center; gap: 10px; }
+.hcard.compact { cursor: default; touch-action: pan-y; }
+.hcard .top { display: flex; align-items: center; gap: 8px; }
 .hcard .habitmain {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
   border: 0; background: transparent; color: inherit; text-align: left; padding: 0; cursor: pointer;
   border-radius: 8px;
 }
 .hcard .habitmain:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hcard.dragging {
+  opacity: .72;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 12%, transparent);
+  position: relative;
+  z-index: 2;
+}
+.hcard .iconbtn {
+  flex: 0 0 auto;
+  width: 36px; height: 36px;
+  display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 8px;
+  color: var(--muted); padding: 0; cursor: pointer;
+}
+.hcard .iconbtn:hover, .hcard .iconbtn:focus-visible { color: var(--ink); background: var(--bg); }
+.hcard .iconbtn.trash:hover, .hcard .iconbtn.trash:focus-visible { color: var(--danger, #c0442e); }
+.hcard .iconbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hcard .emoji {
   width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center;
   font-size: 17px; flex: 0 0 auto; border: 1px solid var(--line);
@@ -847,19 +863,16 @@ button.calcell:active { transform: scale(.96); }
 }
 .drag-handle:active { cursor: grabbing; background: var(--bg); }
 .drag-handle .grip {
-  display: block; width: 10px; height: 16px; position: relative;
+  display: block; width: 14px; height: 12px; position: relative;
 }
 .drag-handle .grip::before {
   content: '';
-  position: absolute; left: 1px; top: 1px;
-  width: 3px; height: 3px; border-radius: 50%;
+  position: absolute; left: 0; top: 1px;
+  width: 14px; height: 2px; border-radius: 1px;
   background: currentColor;
   box-shadow:
-    0 5px 0 currentColor,
-    0 10px 0 currentColor,
-    5px 0 0 currentColor,
-    5px 5px 0 currentColor,
-    5px 10px 0 currentColor;
+    0 4.5px 0 currentColor,
+    0 9px 0 currentColor;
 }
 body.habit-dragging { user-select: none; -webkit-user-select: none; }
 
