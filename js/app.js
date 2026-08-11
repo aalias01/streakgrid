@@ -654,7 +654,7 @@
       tab: 'habits',
       target: '#tour-habits',
       title: 'Demo habits',
-      body: 'This is sample history (~6 months). Tap a check to log. Tap the habit name to edit. Drag the handle to reorder; trash archives. Nothing here is your real streak yet.'
+      body: 'This is sample history (~6 months). Tap a check to log. Tap the habit name to edit. Drag the handle to reorder. Nothing here is your real streak yet.'
     },
     {
       tab: 'settings',
@@ -1106,10 +1106,6 @@
             '<span class="nm"><div class="name">' + esc(h.name) + ' ' + chip + '</div>' +
               '<div class="meta">' + esc(scheduleLabel(h)) + perWeekNote + ' · ' + streak + Logic.streakUnit(h) + '</div></span>' +
           '</button>' +
-          '<button type="button" class="iconbtn trash" data-archive-habit="' + h.id + '" aria-label="Archive ' + esc(h.name) + '">' +
-            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-              '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>' +
-            '</svg></button>' +
           '<button class="check' + (done ? ' done' : '') + (!req && !done ? ' optional' : '') + '" data-toggle="' + h.id + '"' +
             ' aria-label="' + esc(h.name) + (done ? ': done, tap to undo' : ': mark done') + '" aria-pressed="' + done + '"' +
             ' data-color="' + esc(ink) + '"' +
@@ -1154,16 +1150,8 @@
         setTimeout(render, 160);
       });
     }));
-    document.querySelectorAll('[data-archive-habit]').forEach(b => b.addEventListener('click', ev => {
-      ev.stopPropagation();
-      const id = b.dataset.archiveHabit;
-      const h = Store.getHabit(id);
-      const label = h ? h.name : 'this habit';
-      if (!confirm('Archive "' + label + '"? It will hide from Habits and Analytics. Restore anytime under Settings → Archived.')) return;
-      gateSampleMod(() => { Store.updateHabit(id, { archived: true }); render(); });
-    }));
     document.querySelectorAll('[data-edit-habit]').forEach(b => b.addEventListener('click', ev => {
-      if (ev.target.closest('[data-toggle], [data-archive-habit], [data-drag]')) return;
+      if (ev.target.closest('[data-toggle], [data-drag]')) return;
       ev.preventDefault();
       openEditor(b.dataset.editHabit);
     }));
@@ -1852,7 +1840,8 @@
     if (!firstOpen) return;
     let focusable;
     if (kind === 'editor') {
-      focusable = sheet.querySelector('#hname') || sheet.querySelector('input, textarea, button');
+      /* Prefer close control over #hname so mobile does not pop the keyboard on open. */
+      focusable = sheet.querySelector('#closeedit') || sheet.querySelector('button');
     } else if (kind === 'sampleWarn' || kind === 'sampleRemind') {
       /* Prefer the non-destructive action so Enter does not wipe demo data. */
       focusable = sheet.querySelector('#sample-warn-skip, #sample-remind-hide') ||

@@ -367,16 +367,6 @@ nav.tabs button.tab-nudge {
   position: relative;
   z-index: 2;
 }
-.hcard .iconbtn {
-  flex: 0 0 auto;
-  width: 36px; height: 36px;
-  display: grid; place-items: center;
-  background: transparent; border: 0; border-radius: 8px;
-  color: var(--muted); padding: 0; cursor: pointer;
-}
-.hcard .iconbtn:hover, .hcard .iconbtn:focus-visible { color: var(--ink); background: var(--bg); }
-.hcard .iconbtn.trash:hover, .hcard .iconbtn.trash:focus-visible { color: var(--danger, #c0442e); }
-.hcard .iconbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .hcard .emoji {
   width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center;
   font-size: 17px; flex: 0 0 auto; border: 1px solid var(--line);
