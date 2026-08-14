@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   /* Keep in sync with VERSION in sw.js (bump both on deploy). */
-  window.DC_VERSION = 'dc-v47';
+  window.DC_VERSION = 'dc-v52';
   const $ = sel => document.querySelector(sel);
   function authErrMsg(e, fallback) {
     const m = (e && e.message) || '';
@@ -1200,13 +1200,9 @@
       calOpen = true;
       render();
     });
-    $('#prevday').addEventListener('click', () => { viewDate = Logic.addDays(iso, -1); render(); });
+    $('#prevday').addEventListener('click', () => { if (shiftHabitsDay(-1)) render(); });
     const nx = $('#nextday');
-    if (nx) nx.addEventListener('click', () => {
-      const next = Logic.addDays(iso, 1);
-      viewDate = next >= today ? null : next;
-      render();
-    });
+    if (nx) nx.addEventListener('click', () => { if (shiftHabitsDay(1)) render(); });
     const jt = $('#jumptoday');
     if (jt) jt.addEventListener('click', () => { viewDate = null; render(); });
     wireInstallCard();
@@ -1562,7 +1558,7 @@
       '<div class="card help"><h2>Track habits</h2>' +
         '<ul>' +
           '<li>Tap <b>+</b> to add a habit (presets or your own). Use <b>✎</b> on a row to change schedule before adding. Schedules: every day, weekdays, or N× per week.</li>' +
-          '<li><b>Habits</b>: tap the <b>checkmark</b> to log it. Tap the habit row (icon or name) to edit. Use the date, arrows, or calendar for past days (future days are blocked).</li>' +
+          '<li><b>Habits</b>: tap the <b>checkmark</b> to log it. Tap the habit row (icon or name) to edit. Swipe left/right (or use the date, arrows, or calendar) for past days (future days are blocked).</li>' +
           '<li><b>Archive</b> (Settings or the habit editor) hides a habit without deleting history. Restore it under Settings → <b>Archived</b>, or remove it for good there (asks for confirmation; syncs the removal to Drive).</li>' +
           '<li>Need a break? Tap <b>mark rest day</b> so every habit is optional that day and streaks do not break.</li>' +
           '<li>Optional <b>note</b> under Habits for that day. <b>See all notes</b> lists older notes and jumps to that day.</li>' +
@@ -2533,8 +2529,7 @@
     switchTab(b.dataset.tab, true);
   });
 
-  const TAB_ORDER = ['habits', 'analytics', 'settings', 'help'];
-  let tabSlideBusy = false;
+  let daySlideBusy = false;
 
   function switchTab(tab, allowSame) {
     if (!tab || demoTourStep) return;
@@ -2547,6 +2542,20 @@
     window.scrollTo(0, 0);
   }
 
+  /** Move Habits viewDate by ±1 day. Future days blocked. Returns false if no change. */
+  function shiftHabitsDay(delta) {
+    const today = Logic.todayISO();
+    const iso = viewDate || today;
+    if (delta < 0) {
+      viewDate = Logic.addDays(iso, -1);
+      return true;
+    }
+    if (iso >= today) return false;
+    const next = Logic.addDays(iso, 1);
+    viewDate = next >= today ? null : next;
+    return true;
+  }
+
   function preferReducedMotion() {
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
     catch (e) { return false; }
@@ -2556,25 +2565,36 @@
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
-  /** Swipe tab change: slide page out, swap, slide in. Tab clicks stay instant via switchTab. */
-  async function switchTabSlide(tab, dir) {
-    if (!tab || demoTourStep || tab === activeTab || tabSlideBusy) return;
-    if (preferReducedMotion()) { switchTab(tab); return; }
-    const view = $('#view');
-    if (!view) { switchTab(tab); return; }
+  /** Swipe day change: slide page out, swap day, slide in. Date arrows stay instant. */
+  async function shiftHabitsDaySlide(delta) {
+    if (demoTourStep || daySlideBusy || activeTab !== 'habits') return;
+    const today = Logic.todayISO();
+    const iso = viewDate || today;
+    if (delta > 0 && iso >= today) return;
 
-    tabSlideBusy = true;
+    if (preferReducedMotion()) {
+      if (shiftHabitsDay(delta)) render();
+      return;
+    }
+    const view = $('#view');
+    if (!view) {
+      if (shiftHabitsDay(delta)) render();
+      return;
+    }
+
+    daySlideBusy = true;
     const ms = 280;
+    const dir = delta > 0 ? 1 : -1;
     const exitX = dir > 0 ? '-30%' : '30%';
     const enterX = dir > 0 ? '30%' : '-30%';
 
-    view.classList.add('tab-animating');
+    view.classList.add('view-sliding');
     view.style.transition = 'transform ' + ms + 'ms ease, opacity ' + ms + 'ms ease';
     view.style.transform = 'translateX(' + exitX + ')';
     view.style.opacity = '0';
     await waitMs(ms);
 
-    switchTab(tab);
+    if (shiftHabitsDay(delta)) render();
 
     view.style.transition = 'none';
     view.style.transform = 'translateX(' + enterX + ')';
@@ -2585,15 +2605,15 @@
     view.style.opacity = '1';
     await waitMs(ms);
 
-    view.classList.remove('tab-animating');
+    view.classList.remove('view-sliding');
     view.style.transition = '';
     view.style.transform = '';
     view.style.opacity = '';
-    tabSlideBusy = false;
+    daySlideBusy = false;
   }
 
-  /** Phone: swipe left/right on main content to change tabs (skips heatmap scroll & sheets). */
-  function wireTabSwipe() {
+  /** Phone: swipe left/right on Habits to change days (not tabs). */
+  function wireHabitsDaySwipe() {
     const main = $('#view');
     if (!main) return;
     let startX = 0, startY = 0, tracking = false;
@@ -2605,9 +2625,14 @@
     }
 
     main.addEventListener('touchstart', ev => {
-      if (tabSlideBusy || ev.touches.length !== 1 || sheetOpen()) { tracking = false; return; }
+      if (daySlideBusy || activeTab !== 'habits' || ev.touches.length !== 1 || sheetOpen()) {
+        tracking = false;
+        return;
+      }
+      if (document.body.classList.contains('habit-dragging')) { tracking = false; return; }
       const t = ev.target;
-      if (t.closest && t.closest('.yearheatmap-scroll, .drag-handle, .check, .habitmain, input, textarea, select')) {
+      /* Allow swipes on habit rows; skip reorder handle and text fields. */
+      if (t.closest && t.closest('.drag-handle, input, textarea, select')) {
         tracking = false;
         return;
       }
@@ -2619,20 +2644,19 @@
     main.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
 
     main.addEventListener('touchend', ev => {
-      if (!tracking || tabSlideBusy) return;
+      if (!tracking || daySlideBusy || activeTab !== 'habits') return;
       tracking = false;
-      if (sheetOpen()) return;
+      if (sheetOpen() || document.body.classList.contains('habit-dragging')) return;
       const t = ev.changedTouches[0];
       const dx = t.clientX - startX;
       const dy = t.clientY - startY;
       if (Math.abs(dx) < 72 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-      const i = TAB_ORDER.indexOf(activeTab);
-      if (i < 0) return;
-      if (dx < 0 && i < TAB_ORDER.length - 1) switchTabSlide(TAB_ORDER[i + 1], 1);
-      else if (dx > 0 && i > 0) switchTabSlide(TAB_ORDER[i - 1], -1);
+      /* Swipe left → next day (toward today); swipe right → previous day. */
+      if (dx < 0) shiftHabitsDaySlide(1);
+      else shiftHabitsDaySlide(-1);
     }, { passive: true });
   }
-  wireTabSwipe();
+  wireHabitsDaySwipe();
   $('#fab').addEventListener('click', () => {
     if (demoTourStep || sampleRemindOpen || sampleWarnOpen || feedbackOpen) return;
     if (sampleDataActive()) {

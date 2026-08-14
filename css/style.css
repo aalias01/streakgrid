@@ -225,7 +225,7 @@ body {
 body.has-info-banner .shell {
   padding-bottom: calc(76px + env(safe-area-inset-bottom) + var(--info-banner-h, 110px) + 24px);
 }
-main#view.tab-animating { will-change: transform, opacity; pointer-events: none; }
+main#view.view-sliding { will-change: transform, opacity; pointer-events: none; }
 
 /* instrument header */
 header.app {
