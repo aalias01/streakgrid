@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   /* Keep in sync with VERSION in sw.js (bump both on deploy). */
-  window.DC_VERSION = 'dc-v52';
+  window.DC_VERSION = 'dc-v53';
   const $ = sel => document.querySelector(sel);
   function authErrMsg(e, fallback) {
     const m = (e && e.message) || '';
@@ -655,7 +655,7 @@
       tab: 'habits',
       target: '#tour-habits',
       title: 'Demo habits',
-      body: 'This is sample history (~6 months). Tap a check to log. Tap the habit name to edit. Drag the handle to reorder. Nothing here is your real streak yet.'
+      body: 'This is sample history (~6 months). Tap a check to log. Tap the habit name to edit. Long-press a habit, then drag the handle to reorder. Nothing here is your real streak yet.'
     },
     {
       tab: 'settings',
@@ -1157,6 +1157,7 @@
       openEditor(b.dataset.editHabit);
     }));
     wireHabitReorder('#tour-habits', '.hcard');
+    wireHabitsReorderReveal($('#tour-habits'));
     const restChip = $('#restchip');
     const toggleRest = () => { gateSampleMod(() => { Store.toggleSkip(iso); render(); }); };
     restChip.addEventListener('click', toggleRest);
@@ -1558,7 +1559,7 @@
       '<div class="card help"><h2>Track habits</h2>' +
         '<ul>' +
           '<li>Tap <b>+</b> to add a habit (presets or your own). Use <b>✎</b> on a row to change schedule before adding. Schedules: every day, weekdays, or N× per week.</li>' +
-          '<li><b>Habits</b>: tap the <b>checkmark</b> to log it. Tap the habit row (icon or name) to edit. Swipe left/right (or use the date, arrows, or calendar) for past days (future days are blocked).</li>' +
+          '<li><b>Habits</b>: tap the <b>checkmark</b> to log it. Tap the habit row (icon or name) to edit. Long-press a habit to show the grip, then drag to reorder. Swipe left/right (or use the date, arrows, or calendar) for past days (future days are blocked).</li>' +
           '<li><b>Archive</b> (Settings or the habit editor) hides a habit without deleting history. Restore it under Settings → <b>Archived</b>, or remove it for good there (asks for confirmation; syncs the removal to Drive).</li>' +
           '<li>Need a break? Tap <b>mark rest day</b> so every habit is optional that day and streaks do not break.</li>' +
           '<li>Optional <b>note</b> under Habits for that day. <b>See all notes</b> lists older notes and jumps to that day.</li>' +
@@ -1981,6 +1982,84 @@
       if (ev.target.id !== 'ovl') return;
       $('#sample-warn-skip').click();
     });
+  }
+
+  let habitsReorderAbort = null;
+  let habitsReorderSuppressClick = false;
+
+  function setHabitsReordering(list, on) {
+    if (!list) return;
+    const was = list.classList.contains('reordering');
+    list.classList.toggle('reordering', !!on);
+    if (on && !was && navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+  }
+
+  /** Habits tab: grip stays hidden until a long-press, then the same drag-handle reorder works. */
+  function wireHabitsReorderReveal(list) {
+    if (habitsReorderAbort) habitsReorderAbort.abort();
+    habitsReorderAbort = new AbortController();
+    const { signal } = habitsReorderAbort;
+    habitsReorderSuppressClick = false;
+    if (!list || list.querySelectorAll('.hcard').length < 2) return;
+
+    const HOLD_MS = 480;
+    const MOVE_PX = 10;
+    let timer = null;
+    let startX = 0;
+    let startY = 0;
+
+    function clearHold() {
+      if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    list.querySelectorAll('.hcard').forEach(card => {
+      card.addEventListener('contextmenu', ev => ev.preventDefault(), { signal });
+      card.addEventListener('pointerdown', ev => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        if (ev.target.closest('[data-toggle], [data-drag]')) return;
+        startX = ev.clientX;
+        startY = ev.clientY;
+        clearHold();
+        timer = setTimeout(() => {
+          timer = null;
+          if (!list.isConnected) return;
+          habitsReorderSuppressClick = true;
+          setHabitsReordering(list, true);
+        }, HOLD_MS);
+      }, { signal });
+    });
+
+    window.addEventListener('pointermove', ev => {
+      if (!timer) return;
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if ((dx * dx) + (dy * dy) > MOVE_PX * MOVE_PX) clearHold();
+    }, { signal, passive: true });
+    window.addEventListener('pointerup', clearHold, { signal });
+    window.addEventListener('pointercancel', clearHold, { signal });
+
+    list.addEventListener('click', ev => {
+      if (habitsReorderSuppressClick) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        habitsReorderSuppressClick = false;
+        return;
+      }
+      if (list.classList.contains('reordering') && ev.target.closest('[data-edit-habit]')) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    }, { signal, capture: true });
+
+    document.addEventListener('pointerdown', ev => {
+      if (!list.classList.contains('reordering')) return;
+      if (list.contains(ev.target)) return;
+      setHabitsReordering(list, false);
+    }, { signal, capture: true });
+
+    document.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape') setHabitsReordering(list, false);
+    }, { signal });
   }
 
   /** Pointer drag reorder (Today tiles + Settings → Habits). */
