@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   /* Keep in sync with VERSION in sw.js (bump both on deploy). */
-  window.DC_VERSION = 'dc-v53';
+  window.DC_VERSION = 'dc-v54';
   const $ = sel => document.querySelector(sel);
   function authErrMsg(e, fallback) {
     const m = (e && e.message) || '';
@@ -1038,7 +1038,11 @@
   function captureNoteDraftFromDom() {
     const el = document.getElementById('daynote');
     if (!el) return;
-    const iso = (viewDate || Logic.todayISO());
+    /* The textarea's bound day, not viewDate. Arrows / calendar / Today / tab
+       switch update viewDate before render(), so using viewDate here would
+       copy this note onto the day we are navigating to. */
+    const iso = el.dataset.noteIso;
+    if (!iso) return;
     const val = el.value;
     const stored = Store.getNote(iso);
     noteDraftFocus = (document.activeElement === el);
@@ -1132,7 +1136,7 @@
       '<div id="tour-habits">' +
       cards +
       '</div>' +
-      '<div class="card"><h2>Note</h2><textarea class="note" id="daynote" placeholder="Optional note about this day">' + esc(noteText) + '</textarea>' +
+      '<div class="card"><h2>Note</h2><textarea class="note" id="daynote" data-note-iso="' + esc(iso) + '" placeholder="Optional note about this day">' + esc(noteText) + '</textarea>' +
         '<div class="btnrow" style="margin-top:10px"><button type="button" class="btn ghost" id="seenotes">See all notes</button></div></div>';
 
     $('#view').dataset.viewIso = today;
