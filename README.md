@@ -49,7 +49,7 @@ Daycells is a progressive web app (PWA): after you add it to the home screen, it
 
 | Platform | What to do |
 |----------|------------|
-| **Android** (Chrome / Edge) | Settings → **Home screen** → **Install Daycells** when the button appears. Or browser menu → Install app. Prefer Chrome/Edge over Brave: Brave home-screen shortcuts often keep a browser badge and a weaker favicon. |
+| **Android** (Chrome / Edge) | Settings → **Home screen** → **Install Daycells** when the button appears. Otherwise open the **Chrome** app (not Brave) → ⋮ → **Install app** / **Add to Home screen** / **Install and create shortcut**, then **Install**. If that row is missing, a custom Home app can hide it: switch Home to Pixel Launcher, force-stop Chrome, install, switch Home back, then search All apps. |
 | **iPhone / iPad** (Safari) | Apple does not allow a one-tap install dialog. In Safari: Share → **Add to Home Screen** → Add. Settings → **Home screen** shows the same steps. |
 | **Desktop** (Chrome / Edge) | Browser may offer Install in the address bar or menu; Settings → Home screen shows the same when available. |
 
@@ -198,7 +198,7 @@ Local without the API: set `FEEDBACK_ENDPOINT` to a webhook URL and run `npm run
 - Devices diverge: same Google account on both; tap the header sync control (or Reconnect on the banner if Drive sync is paused).
 - Drive sync paused after reopen: with BFF env set, reopen should refresh quietly. If it still pauses (Testing ~7-day refresh expiry, cleared site data, or revoked access), checks still save locally; tap **Reconnect**. The banner asks at most once per day; Hide dismisses it for the day.
 - Stale UI after deploy: bump `sw.js` VERSION or hard-refresh (reopen the home-screen app if installed).
-- No Install button on Android: use Chrome/Edge over https, wait a moment on the live site, or use the browser menu → Install app.
+- No Install button on Android: use the Chrome app over https (not Brave, not a link preview). Wait a moment, pull to refresh, then ⋮ near Share. Labels vary: **Install app**, **Add to Home screen**, or **Install and create shortcut**. If the row is missing, switch Home to Pixel Launcher, force-stop Chrome, install, switch Home back, then search All apps.
 - iPhone Install button missing: expected. In Safari use Share → Add to Home Screen. Settings → Home screen shows the same steps.
 - Want Data Access filled in: add scopes manually (Data Access section above). Sign-in will not populate that page for you.
 - Fork Sign in does nothing useful with someone else’s Client ID on your domain: create your own Web client and origins.

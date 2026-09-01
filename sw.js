@@ -2,7 +2,7 @@
  * Strategy: stale-while-revalidate for same-origin GETs. Bump VERSION to
  * force-refresh cached assets after a deploy.
  */
-const VERSION = 'dc-v54';
+const VERSION = 'dc-v56';
 const PRECACHE = [
   './',
   'index.html',

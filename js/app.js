@@ -127,12 +127,14 @@
         '</div>';
     }
     return '<div class="card installcard"><h2>Home screen</h2>' +
-      '<p>Use your browser menu: <b>Install app</b> or <b>Add to Home screen</b>. Chrome and Edge on Android usually offer a direct install.</p>' +
+      '<p>Open this page in the <b>Chrome</b> app (not Brave). Tap ⋮ and choose <b>Install app</b>, <b>Add to Home screen</b>, or <b>Install and create shortcut</b>. Then tap <b>Install</b> if you get a choice.</p>' +
       '<div class="btnrow"><button type="button" class="btn ghost" id="installhint">Show tips</button>' + shareBtn + '</div>' +
       (installHintOpen
-        ? '<ol class="installsteps"><li>Open the browser menu (⋮).</li>' +
-          '<li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>' +
-          '<li>Confirm. Launch from the home screen icon afterward.</li></ol>'
+        ? '<ol class="installsteps"><li>Use Chrome itself, not Brave and not a link preview. If the menu only has <b>Open in Chrome</b>, tap that first.</li>' +
+          '<li>Wait a few seconds, then pull down to refresh this page.</li>' +
+          '<li>Open ⋮. The install row sits near <b>Share</b>. Chrome versions use different names for the same action.</li>' +
+          '<li>If that row is missing, a custom Home app can hide it. Switch Home to Pixel Launcher, then Settings → Apps → Chrome → Force stop.</li>' +
+          '<li>Reopen this page in Chrome and install. Switch Home back afterward. Search All apps for Daycells; it may not land on the home grid.</li></ol>'
         : '') +
       '</div>';
   }
@@ -1584,7 +1586,7 @@
         '<ul>' +
           '<li>Settings → <b>Appearance</b>: light/dark mode and accent (Cobalt / Ink / Teal / Fern / Violet / Amber). All-habits heat uses the accent; a single-habit view and checks use each habit\'s color.</li>' +
           '<li>Edit a habit to change its color (emoji tiles, Focus heat, strength bars, and checks).</li>' +
-          '<li>Settings → <b>Home screen</b>: on Android/Chrome tap <b>Install Daycells</b> when it appears. On iPhone/iPad (Safari): Share → <b>Add to Home Screen</b> → Add. <b>Share link</b> opens the system share sheet (or copies the URL) so you can send Daycells to someone else.</li>' +
+          '<li>Settings → <b>Home screen</b> has the current Chrome steps (use Chrome, not Brave). If ⋮ has no install row, a custom Home app can hide it: switch Home to Pixel Launcher, force-stop Chrome, then install. On iPhone/iPad: Safari Share → <b>Add to Home Screen</b> → Add. <b>Share link</b> sends the site to someone else.</li>' +
         '</ul>' +
         '<p class="mini">Habits save automatically on this phone or laptop. Google Sign-in is optional and only for syncing the same data to another device. Clearing this site’s browser data (or uninstalling the app) deletes the local copy unless you signed in or exported a backup.</p>' +
       '</div>' +
